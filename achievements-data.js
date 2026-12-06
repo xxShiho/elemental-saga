@@ -1,2 +1,2 @@
-/* Automatisch erzeugt (GitHub Actions). Stand: 29.11.2026, 0:00 Uhr. Nicht von Hand bearbeiten. */
-(function (d) { var o = window.ACH_DATA; if (!o || !o.t || d.t >= o.t) window.ACH_DATA = d; })({"v":2,"t":1795906800000,"period":"Oktober 2026 (01.10.2026 \u2013 31.10.2026)","info":"72 Beitr\u00e4ge in 24 Themen","u":[["Admin","","https://2img.net/u/4411/57/58/90/avatars/1-32.jpg",72,1,3,0,5,1920,0,0,0,1,0,0,0,18,0,0,0]]});
+/* Automatisch erzeugt (GitHub Actions). Stand: 6.12.2026, 0:00 Uhr. Nicht von Hand bearbeiten. */
+(function (d) { var o = window.ACH_DATA; if (!o || !o.t || d.t >= o.t) window.ACH_DATA = d; })({"v":2,"t":1796511600000,"period":"November 2026 (01.11.2026 \u2013 30.11.2026)","info":"72 Beitr\u00e4ge in 24 Themen","u":[["Admin","","https://2img.net/u/4411/57/58/90/avatars/1-32.jpg",72,1,3,0,5,1920,0,0,0,1,18,6,0,0,0,0,0]]});
