@@ -468,17 +468,30 @@
         say('Lese deine Bewerbung \u2026');
         var page1 = location.pathname.replace(/^[/]t([0-9]+)p[0-9]+-/, '/t$1-');
         var ps = /^[/]t[0-9]+p[0-9]+-/.test(location.pathname) ? postsOf(parse(await getText(page1))) : mine;
-        if(ps.length < 2) throw new Error('Im Thema wurden keine zwei Beitr\u00e4ge gefunden.');
-        if(ps[1].uid !== me && !confirm('Beitrag 2 stammt nicht von dir. Trotzdem Beitrag 1 und 2 \u00fcbernehmen?')) throw new Error('Abgebrochen.');
-        var p1 = await rawPost(ps[0].pid), p2 = await rawPost(ps[1].pid);
+        /* Teile der Bewerbung: Beitrag 1 und alle weiteren eigenen Beitraege bis einschliesslich [Faehigkeiten].
+           Beitraege anderer (etwa Rueckfragen des Teams) und eigene Zwischenantworten ohne [Steckbrief Fortsetzung] werden uebersprungen. */
+        var FAEHIG = /\[\s*F(ä|ae)higkeiten\s*\]/i, FORT = /\[\s*steckbrief\s+fortsetzung\s*\]/i;
+        var teile = [], gefunden = false;
+        for(var pi = 0; pi < ps.length && teile.length < 8; pi++){
+          if(ps[pi].uid !== ps[0].uid) continue;
+          var rp = await rawPost(ps[pi].pid), istF = FAEHIG.test(rp.message);
+          if(pi === 0 || istF || FORT.test(rp.message)) teile.push(rp);
+          if(istF){ gefunden = true; break; }
+        }
+        if(!gefunden){
+          if(!confirm('Der Beitrag mit [Fähigkeiten] wurde nicht gefunden. Trotzdem nur deinen Steckbrief veröffentlichen?')) throw new Error('Abgebrochen. Bitte setze [Fähigkeiten] in einen eigenen Beitrag direkt nach deinem Steckbrief.');
+        }
+        var p1 = teile[0];
         var title = p1.subject || (document.querySelector('h1.page-title, h2.topic-title, .page-title') || { textContent:'' }).textContent.trim();
         say('Ver\u00f6ffentliche deinen Steckbrief \u2026');
         var sb = await submit('/post?f=' + F_STECKBRIEF + '&mode=newtopic', title, p1.message, true, say);
         if(!sb) throw new Error('Das neue Thema wurde angelegt, aber nicht gefunden. Bitte schau unter Charaktere des Forums nach.');
         var sbUrl = location.origin + '/t' + sb + '-';
-        say('Pause, damit Forumieren mitkommt \u2026'); await sleep(SLEEPX);
-        say('Setze Teil 2 des Steckbriefs darunter \u2026');
-        await submit('/post?t=' + sb + '&mode=reply', null, p2.message, false, say);
+        for(var ti = 1; ti < teile.length; ti++){
+          say('Pause, damit Forumieren mitkommt \u2026'); await sleep(SLEEPX);
+          say('Setze Teil ' + (ti + 1) + ' von ' + teile.length + ' darunter \u2026');
+          await submit('/post?t=' + sb + '&mode=reply', null, teile[ti].message, false, say);
+        }
         await sleep(SLEEPX);
         var uname0 = ''; try{ uname0 = window._userdata.username || ''; }catch(e){ uname0 = ''; }
         var tb = TB_FALLBACK; try{ say('Suche dein Trainingsbuch \u2026'); tb = await findTrainingsbuch(me, uname0 || cleanName(title)); }catch(e){ tb = tbLink(); }
