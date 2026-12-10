@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vierwinde-Brief für Partnerforen</title>
+<meta name="claude:search" content="Ein Baukasten für Nachrichten an Partnerforen im Stil eines Briefes der Vierwinde-Post. Man füllt Kopfzeile, Text, optionales Foto und die Beilage mit dem Partnerbutton aus, sieht den Brief sofort als Vorschau und kopiert den fertigen HTML-Code. Dunkles Design mit Gold, Siegel und Poststempel, wie ein Briefgenerator oder Vorlagen-Editor.">
+<link href="https://fonts.googleapis.com/css2?family=Bruno+Ace+SC&family=Inter:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhige Schreibstube der Vierwinde-Post, nüchtern und warm
+   IDEA: ein Schreibpult, links das Formular, rechts der Brief, der beim Tippen entsteht
+   PICTURE: der Brief selbst als Live-Vorschau
+   COLOUR and TYPE: Nachtschwarz, Gold #c2a75d, Siegelrot als Akzent; Bruno Ace SC + Inter
+   LAYOUT: zwei Spalten ab 980px, darunter gestapelt: Vorlagen, Formular, Vorschau, Code */
+:root{color-scheme:dark;--bg:#0b0d0c;--panel:#131210;--line:rgba(194,167,93,.24);--gold:#c2a75d;--ink:#e2dac3;--mut:#a9a290;--rot:#c4553f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#1a160e,var(--bg) 60%) fixed;color:var(--ink);font:16px/1.55 Inter,'Segoe UI',sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{padding:28px max(4vw,16px) 8px;max-width:1300px;margin:0 auto}
+.top h1{margin:0;font:400 clamp(24px,3.2vw,34px)/1.1 'Bruno Ace SC',sans-serif;color:var(--gold);letter-spacing:.04em}
+.top p{margin:8px 0 0;max-width:70ch;color:var(--mut)}
+.vor{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.vor button{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:20px;background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.vor button:hover,.vor button:focus-visible{border-color:var(--gold);color:var(--gold);outline:none}
+</style>
+<header class="top">
+<h1>Vierwinde-Brief</h1>
+<p>Für Nachrichten in Partnerforen. Felder ausfüllen, Vorschau prüfen, Code kopieren und im Partnerforum einfügen. Was du eintippst, merkt sich die Seite in deinem Browser.</p>
+<div class="vor" id="vorlagen"><button type="button" data-v="button">Vorlage: Partnerbutton nachreichen</button><button type="button" data-v="news">Vorlage: Neuigkeiten</button><button type="button" data-v="leer">Leerer Brief</button></div>
+</header>
+<style>
+.pult{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;max-width:1300px;margin:0 auto;padding:16px max(4vw,16px) 40px}
+@media(min-width:980px){.pult{grid-template-columns:minmax(0,420px) minmax(0,1fr)}.rechts{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}}
+form{display:grid;gap:14px;padding:20px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+fieldset{margin:0;padding:12px 0 0;border:0;border-top:1px solid var(--line);display:grid;gap:12px}
+legend{padding:0 0 4px;font:400 12px 'Bruno Ace SC',sans-serif;letter-spacing:.12em;color:var(--gold)}
+label{display:grid;gap:5px;font-size:14px;color:var(--mut)}
+label small{font-size:13px;color:#8f897a}
+input[type=text],input[type=url],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#070908;color:var(--ink);font:16px/1.5 Inter,sans-serif}
+textarea{min-height:190px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink)}
+.check input{width:20px;height:20px;accent-color:var(--gold)}
+.hilfe{margin:0;font-size:13px;color:#8f897a}
+.hilfe code{color:var(--gold)}
+.fehler{display:none;margin:0;font-size:13px;color:#e8907c}
+</style>
+<main class="pult">
+<form id="f" autocomplete="off">
+<fieldset style="border-top:0;padding-top:0"><legend>Kopf</legend>
+<label>Kopfzeile unter dem Siegel<input type="text" id="kopf"></label>
+<label>Ortszeile oben im Brief<input type="text" id="ort"></label>
+<label>Poststempel <small>z. B. XII · 26, wird automatisch zum aktuellen Monat vorgeschlagen</small><input type="text" id="stempel"></label>
+</fieldset>
+<fieldset><legend>Brieftext</legend>
+<label>Text<textarea id="text"></textarea></label>
+<p class="fehler" id="textfehler">Schreib zuerst etwas in den Brief.</p>
+<p class="hilfe">Leerzeile = neuer Absatz. <code>**Wort**</code> = gold hervorgehoben. <code>[Linktext](https://…)</code> = Link.</p>
+</fieldset>
+<fieldset><legend>Foto</legend>
+<label>Bildadresse <small>leer lassen = Brief ohne Foto</small><input type="url" id="bild" placeholder="https://i.servimg.com/…"></label>
+<label>Bildunterschrift<input type="text" id="bu"></label>
+</fieldset>
+<fieldset><legend>Beilage</legend>
+<label class="check"><input type="checkbox" id="beilage"> Partnerbutton mit Code beilegen</label>
+<label>Link zu „Unsere Daten“<input type="url" id="daten"></label>
+</fieldset>
+<fieldset><legend>Schluss</legend>
+<label>Gruß<input type="text" id="gruss"></label>
+<label>Unterschrift<input type="text" id="sig"></label>
+<label>Zeile über dem Satz<input type="text" id="fusskopf"></label>
+<label>Satz über dem Knopf<input type="text" id="fusstext"></label>
+<label>Knopftext<input type="text" id="knopf"></label>
+<label>Knopf führt zu<input type="url" id="link"></label>
+</fieldset>
+</form>
+<style>
+.kopie{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px}
+.kopie button{min-height:44px;padding:0 22px;border:1px solid var(--gold);border-radius:22px;background:linear-gradient(135deg,#c2a75d,#e0b464);color:#0d0b09;font:600 13px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.kopie button.zwei{background:transparent;color:var(--gold)}
+.kopie button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.kopie span{font-size:14px;color:var(--mut)}
+.vorschau{padding:26px 14px;border:1px dashed var(--line);border-radius:10px;background:#1b1b1f}
+.vorschau .sim div{text-align:justify;hyphens:auto}
+.notiz{margin:8px 0 0;font-size:13px;color:#8f897a}
+#code{display:none;width:100%;min-height:150px;margin:12px 0 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:#070908;color:var(--mut);font:12px/1.5 monospace}
+#code.auf{display:block}
+</style>
+<section class="rechts" aria-label="Vorschau und Code">
+<div class="kopie"><button type="button" id="kop">Code kopieren</button><button type="button" class="zwei" id="zeig">Code anzeigen</button><span id="status" role="status"></span></div>
+<div class="vorschau"><div class="sim" id="vorschau"></div></div>
+<p class="notiz">Die Vorschau stellt den Blocksatz eures Forums nach. Bilder von servimg erscheinen hier nicht, im Forum schon.</p>
+<textarea id="code" readonly aria-label="Fertiger HTML-Code"></textarea>
+</section>
+</main>
+<script>
+{
+const P = {"p_open": "<div style=\"margin:0 0 .8rem !important;color:#efe8d6 !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">", "foto": "<div style=\"flex:0 1 16rem !important;width:16rem !important;max-width:100% !important;margin:2.6rem auto 1.2rem !important;padding:.35rem .35rem .55rem !important;background:#e9e1cc !important;border-radius:2px !important;box-shadow:0 6px 16px rgba(0,0,0,.65) !important;transform:rotate(2.5deg) !important;position:relative !important;text-align:center !important;box-sizing:border-box !important;hyphens:manual !important\"><span style=\"position:absolute !important;top:-9px !important;left:50% !important;width:70px !important;height:18px !important;margin:0 0 0 -35px !important;padding:0 !important;background:rgba(214,200,160,.7) !important;transform:rotate(-4deg) !important;display:block !important\"><\/span><span role=\"img\" aria-label=\"Zhendao\" style=\"display:block !important;width:100% !important;height:0 !important;padding:0 0 66% 0 !important;margin:0 !important;background:url('{{BILD}}') center 40%/cover no-repeat !important\"><\/span><span style=\"display:block !important;margin:.35rem 0 0 !important;font-family:Inter,sans-serif !important;font-size:.74rem !important;font-style:italic !important;line-height:1.3 !important;color:#5a4a30 !important;text-align:center !important\">{{BU}}<\/span><\/div>", "wrap_open": "<div style=\"display:flex !important;flex-wrap:wrap !important;align-items:flex-start !important;gap:0 1.4rem !important;margin:0 !important;padding:0 !important;text-align:left !important;\"><div style=\"flex:1 1 15rem !important;min-width:0 !important;margin:0 !important;padding:0 !important;text-align:left !important;\">", "spacer": "<div aria-hidden=\"true\" style=\"float:right !important;width:8.6rem !important;height:5.6rem !important;margin:-.4rem -.6rem .2rem .8rem !important;padding:0 !important;\"><\/div>", "beilage": "<div style=\"clear:both !important;display:flex !important;flex-wrap:wrap !important;gap:.35rem 0 !important;margin:0 0 .8rem !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><div style=\"flex:0 0 100% !important;max-width:100% !important;margin:0 !important;padding:0 0 0 .6rem !important;border-left:2px solid rgba(196,85,63,.6) !important;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif !important;font-size:.82rem !important;line-height:1.4 !important;font-style:italic !important;color:#c4bca8 !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">Beigelegt: unser Button<\/div><div style=\"flex:1 1 16rem !important;min-width:0 !important;margin:0 !important;color:#efe8d6 !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><a href=\"https://the-elemental-saga.forumieren.de/\" target=\"_blank\" title=\"Avatar: Last Airbender RPG | Szenentrennung | Eigene Charaktere\" style=\"display:inline-block !important;vertical-align:middle !important;line-height:0 !important;padding:4px !important;background:#efe8d6 !important;border:2px dotted #1c1711 !important;outline:1px solid rgba(239,232,214,.8) !important;transform:rotate(-2deg) !important;box-shadow:0 3px 8px rgba(0,0,0,.5) !important;\"><img src=\"https://i.servimg.com/u/f34/18/20/40/84/elemen10.gif\" alt=\"The Elemental Saga\" title=\"Avatar: Last Airbender RPG | Szenentrennung | Eigene Charaktere\" style=\"display:block !important;width:88px !important;height:31px !important;margin:0 !important;padding:0 !important;border:0 !important;\"><\/a><span style=\"display:inline-block !important;margin:0 0 0 .8rem !important;vertical-align:middle !important;font-size:.84rem !important;font-style:italic !important;color:#b3ad9e !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">88 × 31 px<\/span><\/div><\/div><div style=\"display:flex !important;flex-wrap:wrap !important;gap:.35rem 0 !important;margin:0 0 .8rem !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><div style=\"flex:0 0 100% !important;max-width:100% !important;margin:0 !important;padding:0 0 0 .6rem !important;border-left:2px solid rgba(196,85,63,.6) !important;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif !important;font-size:.82rem !important;line-height:1.4 !important;font-style:italic !important;color:#c4bca8 !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">Für eure Partnerliste (einmal klicken markiert alles)<\/div><div style=\"flex:1 1 16rem !important;min-width:0 !important;margin:0 !important;color:#efe8d6 !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><div style=\"margin:0 !important;padding:8px 10px !important;max-height:6.5rem !important;overflow:auto !important;border:1px solid rgba(194,167,93,.22) !important;border-radius:3px !important;background:rgba(0,0,0,.3) !important;font-family:monospace !important;font-size:11.5px !important;line-height:1.55 !important;white-space:normal !important;word-break:break-all !important;overflow-wrap:anywhere !important;user-select:all !important;-webkit-user-select:all !important;color:#d8cfb8 !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">&lt;a href=\"https://the-elemental-saga.forumieren.de/\" target=\"_blank\" title=\"Avatar: Last Airbender RPG | Szenentrennung | Eigene Charaktere\"&gt;&lt;img src=\"https://i.servimg.com/u/f34/18/20/40/84/elemen10.gif\" alt=\"The Elemental Saga\" title=\"Avatar: Last Airbender RPG | Szenentrennung | Eigene Charaktere\" style=\"border:0\"&gt;&lt;/a&gt;<\/div><div style=\"margin:.45rem 0 0 !important;padding:0 !important;font-family:Inter,sans-serif !important;font-size:.8rem !important;line-height:1.5 !important;font-style:italic !important;color:#b3ad9e !important;text-align:left !important;hyphens:manual !important\">Ohne HTML? Alle Varianten findet ihr bei uns unter <a href=\"{{DATEN}}\" target=\"_blank\" style=\"font-style:normal !important;font-weight:600 !important;color:#c2a75d !important;text-decoration:none !important;border-bottom:1px solid rgba(194,167,93,.45) !important\">Unsere Daten<\/a>.<\/div><\/div><\/div>", "vor": "<link href=\"https://fonts.googleapis.com/css2?family=Bruno+Ace+SC&family=Inter:ital,wght@0,400;0,600;1,400&display=swap\" rel=\"stylesheet\"><div style=\"position:relative !important;max-width:46rem !important;margin:1.8rem auto 1rem !important;padding:2.5rem 1.8rem 1.3rem !important;background:radial-gradient(120% 70% at 50% 0,rgba(194,167,93,.08),rgba(11,14,14,0) 60%),linear-gradient(180deg,#14120d,#0b0d0c) !important;border:1px solid rgba(194,167,93,.3) !important;border-radius:6px !important;box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 0 0 4px rgba(11,13,12,.9),inset 0 0 0 5px rgba(194,167,93,.13) !important;font-family:Inter,'Segoe UI',Helvetica,Arial,sans-serif !important;font-size:14.5px !important;line-height:1.75 !important;color:#d6d0c3 !important;font-style:normal !important;font-weight:400 !important;letter-spacing:normal !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><div title=\"Siegel der Vierwinde-Post\" style=\"position:absolute !important;left:50% !important;top:-22px !important;z-index:3 !important;display:flex !important;align-items:center !important;justify-content:center !important;width:54px !important;height:54px !important;margin:0 0 0 -27px !important;padding:0 !important;border-radius:50% 46% 52% 48% !important;background:radial-gradient(circle at 38% 32%,rgba(255,255,255,.25),transparent 45%),radial-gradient(circle,#a8402f 50%,#5e1d12) !important;box-shadow:0 3px 7px rgba(0,0,0,.6),inset 0 -3px 6px rgba(0,0,0,.35) !important;transform:rotate(-6deg) !important;font-size:19px !important;line-height:1 !important;color:rgba(255,236,210,.7) !important;text-align:center !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><span style=\"position:absolute !important;top:8px !important;left:8px !important;right:8px !important;bottom:8px !important;margin:0 !important;padding:0 !important;border-radius:50% !important;border:1px dashed rgba(255,226,200,.45) !important;text-align:inherit !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><\/span><span style=\"position:absolute !important;left:48% !important;top:-2px !important;bottom:-2px !important;width:3px !important;margin:0 !important;padding:0 !important;background:linear-gradient(180deg,#14120d 0 30%,transparent 30% 42%,#14120d 42% 58%,transparent 58% 70%,#14120d 70%) !important;transform:rotate(8deg) !important;text-align:inherit !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><\/span>✦<\/div><div style=\"margin:0 0 1.2rem !important;font-family:'Bruno Ace SC','Trebuchet MS',Verdana,sans-serif !important;font-size:.72rem !important;letter-spacing:.16em !important;text-transform:uppercase !important;color:rgba(212,184,102,.85) !important;text-align:center !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;box-sizing:border-box !important\">{{KOPF}}<\/div><div style=\"position:relative !important;margin:0 !important;padding:1.5rem 1.6rem 1.1rem 1.4rem !important;background:linear-gradient(180deg,transparent 33%,rgba(0,0,0,.35) 33.15%,rgba(194,167,93,.07) 33.5%,transparent 34.2%,transparent 66%,rgba(0,0,0,.35) 66.15%,rgba(194,167,93,.07) 66.5%,transparent 67.2%),repeating-linear-gradient(180deg,transparent 0 1.62rem,rgba(194,167,93,.06) 1.62rem calc(1.62rem + 1px)),linear-gradient(176deg,#1e1912,#16120c) !important;background-position:0 0,0 .55rem,0 0 !important;border:1px solid rgba(194,167,93,.28) !important;border-radius:3px !important;box-shadow:inset 0 0 50px rgba(0,0,0,.45),0 8px 18px rgba(0,0,0,.45) !important;transform:rotate(.25deg) !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><span style=\"position:absolute !important;top:-1px !important;right:-1px !important;width:1.1rem !important;height:1.1rem !important;margin:0 !important;padding:0 !important;background:linear-gradient(225deg,#0f0d09 50%,rgba(194,167,93,.3) 50%) !important;border-bottom-left-radius:3px !important;text-align:inherit !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><\/span><div style=\"position:absolute !important;top:.7rem !important;right:1.2rem !important;display:flex !important;align-items:center !important;gap:.35rem !important;margin:0 !important;padding:0 !important;opacity:.88 !important;transform:rotate(-8deg) !important;pointer-events:none !important;text-align:inherit !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><div style=\"display:flex !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;width:82px !important;height:82px !important;margin:0 !important;padding:0 !important;border:1.5px solid #d4b866 !important;border-radius:50% !important;font-family:'Bruno Ace SC','Trebuchet MS',Verdana,sans-serif !important;font-size:.5rem !important;line-height:1.4 !important;letter-spacing:.03em !important;color:#d4b866 !important;box-shadow:inset 0 0 0 3px #1c1711,inset 0 0 0 4px rgba(212,184,102,.8) !important;text-align:center !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">Vierwinde-<br>Post<span style=\"display:block !important;margin:.1rem 0 !important;font-size:.74rem !important;color:#d4b866 !important;text-align:center !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">{{STEMPEL}}<\/span>Zhendao<\/div><span style=\"display:block !important;width:52px !important;height:30px !important;margin:0 !important;padding:0 !important;background:repeating-linear-gradient(180deg,#d4b866 0 1.5px,transparent 1.5px 7px) !important;border-radius:0 40% 40% 0 !important;opacity:.8 !important;text-align:inherit !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\"><\/span><\/div>{{SPACER}}<div style=\"margin:0 0 .9rem !important;padding:0 8.4rem 0 0 !important;font-size:.84rem !important;font-style:italic !important;color:#b3ad9e !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">{{ORT}}<\/div>", "nach": "<div style=\"margin:1.1rem 0 0 !important;font-style:italic !important;color:#d8cfb8 !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">{{GRUSS}}<br><span style=\"display:inline-block !important;margin:.15rem 0 0 !important;font-family:'Bruno Ace SC','Trebuchet MS',Verdana,sans-serif !important;font-style:normal !important;font-size:1.35rem !important;letter-spacing:.08em !important;color:#c2a75d !important;transform:rotate(-2deg) !important;text-align:left !important;hyphens:manual !important;-webkit-hyphens:manual !important;text-indent:0 !important;text-transform:none !important;box-sizing:border-box !important\">{{SIG}}<\/span><\/div><\/div><div style=\"margin:1.2rem 0 0 !important;padding:.9rem 0 .2rem !important;border-top:1px solid rgba(194,167,93,.15) !important;text-align:center !important;hyphens:manual !important\"><div style=\"margin:0 0 .35rem !important;font-family:Bruno Ace SC,Trebuchet MS,Verdana,sans-serif !important;font-size:.68rem !important;letter-spacing:.14em !important;text-transform:uppercase !important;color:#a09a8c !important;text-align:center !important\">{{FUSSKOPF}}<\/div><div style=\"margin:0 0 .8rem !important;font-family:Inter,sans-serif !important;font-size:.95rem !important;font-style:italic !important;line-height:1.5 !important;color:#e2dac3 !important;text-align:center !important\">{{FUSSTEXT}}<\/div><a href=\"{{LINK}}\" target=\"_blank\" style=\"display:inline-block !important;margin:0 !important;padding:.7rem 1.8rem !important;border:1px solid #c2a75d !important;border-radius:24px !important;background:linear-gradient(135deg,#c2a75d,#e0b464) !important;font-family:Inter,sans-serif !important;font-size:.8rem !important;font-weight:600 !important;letter-spacing:.16em !important;text-transform:uppercase !important;text-decoration:none !important;color:#0d0b09 !important;box-shadow:0 4px 14px rgba(194,167,93,.25) !important\">{{KNOPF}}<\/a><\/div><\/div>"};
+const FELDER = ['kopf','ort','stempel','text','bild','bu','beilage','daten','gruss','sig','fusskopf','fusstext','knopf','link'];
+const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const ROEM = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+const heute = new Date();
+const stempelJetzt = ROEM[heute.getMonth()] + ' · ' + String(heute.getFullYear()).slice(2);
+const ortJetzt = 'Abgeschickt am Tor der vier Winde, im ' + MONATE[heute.getMonth()];
+const FORUM = 'https://the-elemental-saga.forumieren.de/';
+const SCHLUSS = { gruss: 'Auf eine weiterhin schöne Partnerschaft,', sig: 'The Elemental Saga', fusskopf: 'Zugestellt durch die Vierwinde-Post', fusstext: 'Schaut gern durchs Tor nach Zhendao!', knopf: 'Zum Forum ›', link: FORUM, daten: FORUM + 'f17-partnerforen' };
+const VORLAGEN = {
+  button: Object.assign({}, SCHLUSS, { kopf: 'Vierwinde-Post · Neuigkeiten aus Zhendao', ort: ortJetzt, stempel: stempelJetzt, bild: 'https://i.servimg.com/u/f34/18/20/40/84/rpg_at11.jpg', bu: 'Grüße aus Zhendao', beilage: true,
+    text: 'Die ersten neuen Bewohnerinnen und Bewohner sind in Zhendao angekommen, und darüber freuen wir uns riesig! Passend dazu haben wir jetzt auch einen Partnerbutton, den wir euch mit diesem Brief gern nachreichen.\n\nWenn ihr ihn bei euch aufnehmen möchtet, bauen wir euren Button natürlich auch bei uns ein. Sagt uns einfach Bescheid.' }),
+  news: Object.assign({}, SCHLUSS, { kopf: 'Vierwinde-Post · Neuigkeiten aus Zhendao', ort: ortJetzt, stempel: stempelJetzt, bild: '', bu: 'Grüße aus Zhendao', beilage: false,
+    text: 'Bei uns in Zhendao hat sich wieder etwas getan, und das möchten wir euch nicht vorenthalten.\n\nAm **15. Januar** öffnet bei uns das Tor zum RPG. Bis dahin könnt ihr im [Countdown nach Zhendao](' + FORUM + 'h7-countdown-nach-zhendao) jeden Tag ein Stück der Welt entdecken.' }),
+  leer: Object.assign({}, SCHLUSS, { kopf: 'Vierwinde-Post · Neuigkeiten aus Zhendao', ort: ortJetzt, stempel: stempelJetzt, bild: '', bu: 'Grüße aus Zhendao', beilage: false, text: '' })
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const urlOk = u => /^https?:\/\/[^\s"'<>]+$/i.test(String(u).trim());
+const B_STIL = 'font-weight:600 !important;color:#c2a75d !important';
+const A_STIL = 'font-weight:600 !important;color:#c2a75d !important;text-decoration:none !important;border-bottom:1px solid rgba(194,167,93,.45) !important';
+function inline(t) {
+  return esc(t)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, txt, u) => '<a href="' + u + '" target="_blank" style="' + A_STIL + '">' + txt + '</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b style="' + B_STIL + '">$1</b>')
+    .replace(/\n/g, '<br>');
+}
+function lies() { const d = {}; FELDER.forEach(k => { const el = $(k); d[k] = el.type === 'checkbox' ? el.checked : el.value; }); return d; }
+function setze(d) { FELDER.forEach(k => { const el = $(k); if (d[k] === undefined) return; if (el.type === 'checkbox') el.checked = !!d[k]; else el.value = d[k]; }); }
+function baue(d) {
+  const absaetze = String(d.text).replace(/\r/g, '').split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+  const ps = absaetze.map((t, i) => (i === absaetze.length - 1 ? P.p_open.replace('margin:0 0 .8rem', 'margin:0 0 1.1rem') : P.p_open) + inline(t) + '</div>').join('');
+  const mitBild = urlOk(d.bild);
+  const ers = (s, m) => Object.keys(m).reduce((x, k) => x.split('{{' + k + '}}').join(m[k]), s);
+  let vor = ers(P.vor, { KOPF: esc(d.kopf), STEMPEL: esc(d.stempel), ORT: esc(d.ort), SPACER: mitBild ? '' : P.spacer });
+  if (!mitBild) vor = vor.replace('padding:0 8.4rem 0 0 !important;', 'padding:0 !important;');
+  const mitte = mitBild ? P.wrap_open + ps + '</div>' + ers(P.foto, { BILD: esc(d.bild.trim()), BU: esc(d.bu) }) + '</div>' : ps;
+  const beilage = d.beilage ? ers(P.beilage, { DATEN: esc(urlOk(d.daten) ? d.daten.trim() : FORUM) }) : '';
+  const nach = ers(P.nach, { GRUSS: esc(d.gruss), SIG: esc(d.sig), FUSSKOPF: esc(d.fusskopf), FUSSTEXT: esc(d.fusstext), KNOPF: esc(d.knopf), LINK: esc(urlOk(d.link) ? d.link.trim() : FORUM) });
+  return vor + mitte + beilage + nach;
+}
+const KEY = 'vierwinde-brief-v1';
+let code = '';
+function neu() {
+  const d = lies();
+  code = baue(d);
+  $('vorschau').innerHTML = code;
+  $('code').value = code;
+  $('textfehler').style.display = d.text.trim() ? 'none' : 'block';
+  $('status').textContent = code.length.toLocaleString('de-DE') + ' Zeichen';
+  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+}
+let start = null;
+try { start = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { start = null; }
+setze(Object.assign({}, VORLAGEN.button, start || {}));
+neu();
+$('f').addEventListener('input', neu);
+$('f').addEventListener('submit', e => e.preventDefault());
+$('vorlagen').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; setze(VORLAGEN[b.dataset.v]); neu(); $('text').focus(); });
+$('zeig').addEventListener('click', () => { const t = $('code'); t.classList.toggle('auf'); $('zeig').textContent = t.classList.contains('auf') ? 'Code ausblenden' : 'Code anzeigen'; });
+$('kop').addEventListener('click', async () => {
+  if (!lies().text.trim()) { $('textfehler').style.display = 'block'; $('text').focus(); return; }
+  try { await navigator.clipboard.writeText(code); $('status').textContent = 'Kopiert. Jetzt im Partnerforum einfügen.'; }
+  catch (e) { const t = $('code'); t.classList.add('auf'); $('zeig').textContent = 'Code ausblenden'; t.focus(); t.select(); $('status').textContent = 'Bitte von Hand kopieren: Das Feld ist schon markiert.'; }
+});
+}
+</script>
+</body></html>
