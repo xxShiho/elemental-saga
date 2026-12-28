@@ -1,5 +1,91 @@
 /* Aufnahmeurkunde fuer angenommene Bewerbungen: ersetzt [Angenommen] in Beitraegen durch die Urkunde mit den naechsten Schritten; schlichte Karte fuer abgelehnte Bewerbungen
    Eigene Steckbrief-Designs: Name, Nation, Kraftquelle, Titelbild, Spieler/in und Originalaussehen kommen bevorzugt aus [Steckbriefdaten]. */
+/* ===== Aussehensreservierung beim Archivieren einer angenommenen Bewerbung l\u00f6schen (nur Team) =====
+   Derselbe Baustein steht in der Aufnahmeurkunde und in der Teamzentrale. Wer zuerst l\u00e4dt, stellt window.TES_RESLOESCH bereit.
+   Sucht die Reservierung \u00fcber den Link im Best\u00e4tigungsbeitrag der Bewerbung, sonst \u00fcber den Account und den Charakternamen in t22. */
+(function(){
+  if(window.TES_RESLOESCH && window.TES_RESLOESCH.v >= 1) return;
+  var T_RES = 22, MARK = 'Steckbrief und Charakterchronik wurden ver\u00f6ffentlicht';
+  var parse = function(t){ return new DOMParser().parseFromString(t, 'text/html'); };
+  var pause = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+  async function holen(u){
+    for(var i = 0; i < 2; i++){
+      try{ var r = await fetch(u, { credentials:'same-origin' }); if(r.ok) return parse(await r.text()); }catch(e){ e = null; }
+      await pause(900);
+    }
+    throw new Error('Seite nicht erreichbar (' + u + ')');
+  }
+  /* alle Seiten eines Themas */
+  async function thema(tid){
+    var first = await holen('/t' + tid + '-'), docs = [first], offs = new Object();
+    first.querySelectorAll('a[href]').forEach(function(a){ var m = (a.getAttribute('href') || '').replace(/^https?:\/\/[^/]+/, '').match(new RegExp('^/t' + tid + 'p(\\d+)-')); if(m && +m[1] > 0) offs[m[1]] = 1; });
+    for(var k in offs) docs.push(await holen('/t' + tid + 'p' + k + '-'));
+    return docs;
+  }
+  function beitraege(docs){
+    var out = [];
+    docs.forEach(function(d){ d.querySelectorAll('div.post[id^="p"]').forEach(function(p){
+      var pid = +(p.id || '').replace(/\D/g, ''); if(!pid) return;
+      var a = p.querySelector('.postbody p.author a[href*="/u"]') || p.querySelector('.postprofile a[href*="/u"]');
+      var um = a ? (a.getAttribute('href') || '').match(/\/u(\d+)/) : null, c = p.querySelector('.content');
+      var d2 = document.createElement('div'); d2.innerHTML = (c ? c.innerHTML : '').replace(/<br\s*\/?>/gi, '\n');
+      out.push({ pid: pid, uid: um ? +um[1] : 0, el: p, c: c, text: (d2.textContent || '').replace(/\u00a0/g, ' ') });
+    }); });
+    return out;
+  }
+  function feld(t, n){ var m = String(t || '').match(new RegExp('(?:^|\\n)[ \\t]*' + n + '[ \\t]*:[ \\t]*([^\\n]*)', 'i')); return m ? m[1].trim() : ''; }
+  function klein(s){ return String(s || '').toLowerCase().replace(/\u00e4/g, 'ae').replace(/\u00f6/g, 'oe').replace(/\u00fc/g, 'ue').replace(/\u00df/g, 'ss').replace(/[^a-z0-9]/g, ''); }
+  /* Charaktername aus dem Thementitel der Bewerbung, z. B. "Chime - Luftnomaden" */
+  function nameAusTitel(t){ return String(t || '').replace(/\s*[-\u2013|:]\s*(feuer|wasser|erd|luft|wind).*$/i, '').trim(); }
+  async function loeschen(bewTid){
+    var bd = await thema(bewTid), bew = beitraege(bd), erster = bew[0];
+    var h = bd[0].querySelector('h1.page-title a, h1.page-title'), titel = h ? h.textContent.trim() : '';
+    var name = nameAusTitel(titel), pid = 0;
+    /* 1) Link im Best\u00e4tigungsbeitrag */
+    bew.forEach(function(b){
+      if(pid || b.text.indexOf(MARK) < 0 || !b.c) return;
+      b.c.querySelectorAll('a[href]').forEach(function(a){
+        var h = (a.getAttribute('href') || '').replace(/&amp;/g, '&'), m = h.match(/[?&]p=(\d+)&mode=delete/) || h.match(new RegExp('/t' + T_RES + '-[^#]*#(\\d+)'));
+        if(!pid && m) pid = +m[1];
+      });
+    });
+    var res = beitraege(await thema(T_RES)), ersterRes = res[0] ? res[0].pid : 0;
+    var hier = function(p){ return res.filter(function(x){ return x.pid === p; })[0]; };
+    /* 2) sonst: Beitrag desselben Accounts in t22, bei mehreren der mit passendem Charakternamen */
+    if(!pid && erster && erster.uid){
+      var kand = res.filter(function(x){ return x.uid === erster.uid && x.pid !== ersterRes; });
+      var treffer = kand.filter(function(x){ var n = klein(feld(x.text, 'Charaktername')); return n && klein(name) && (n.indexOf(klein(name)) > -1 || klein(name).indexOf(n) > -1); })[0];
+      if(!treffer && kand.length === 1) treffer = kand[0];
+      if(treffer) pid = treffer.pid;
+    }
+    /* 3) sonst: Charaktername von einem anderen Account (z. B. vom Team gepostet) */
+    if(!pid && name){
+      var fremd = res.filter(function(x){ return x.pid !== ersterRes && klein(feld(x.text, 'Charaktername')) === klein(name); });
+      if(fremd.length === 1) pid = fremd[0].pid;
+    }
+    if(!pid) return { status:'keine', text:'Keine Reservierung gefunden.' };
+    if(pid === ersterRes) return { status:'keine', text:'Keine Reservierung gefunden.' };
+    if(!hier(pid)) return { status:'schon', text:'Reservierung war schon gel\u00f6scht.' };
+    /* l\u00f6schen (Team darf das auch, wenn danach noch geantwortet wurde) */
+    var d = await holen('/post?p=' + pid + '&mode=delete');
+    var f = Array.prototype.filter.call(d.querySelectorAll('form'), function(x){ return x.querySelector('input[name=confirm], input[type=submit][value*="Ja"], input[type=submit][value*="ja"]'); })[0];
+    if(!f) throw new Error('L\u00f6schen nicht m\u00f6glich, bitte von Hand l\u00f6schen: /t' + T_RES + '-#' + pid);
+    var fd = new FormData();
+    f.querySelectorAll('input').forEach(function(el){
+      var t = (el.type || '').toLowerCase();
+      if(!el.name || t === 'checkbox' || t === 'radio') return;
+      if(t === 'submit'){ if(el.name === 'confirm' || /^ja$/i.test(el.value)) fd.append(el.name, el.value); return; }
+      fd.append(el.name, el.value);
+    });
+    if(!fd.has('confirm')) fd.append('confirm', 'Ja');
+    await fetch(f.getAttribute('action') || ('/post?p=' + pid + '&mode=delete'), { method:'POST', body:fd, credentials:'same-origin' });
+    await pause(1500);
+    var noch = beitraege(await thema(T_RES)).some(function(x){ return x.pid === pid; });
+    if(noch) throw new Error('Die Reservierung steht noch da, bitte von Hand l\u00f6schen: /t' + T_RES + '-#' + pid);
+    return { status:'ok', text:'Reservierung gel\u00f6scht.' };
+  }
+  window.TES_RESLOESCH = { v: 1, loeschen: loeschen };
+})();
 (function(){
   var CHRONIK = '/f63-charakterchroniken';
   var AVATARE = '/t101-avatarliste-eintragungen-ubersicht';
@@ -304,26 +390,12 @@
     var raw = await rawPost(pid), msg = raw.message;
     var out = /(^|\n)[ \t]*(?:\[b\])?[ \t]*Status[ \t]*(?:\[\/b\])?[ \t]*:/i.test(msg) ? msg.replace(/^([ \t]*(?:\[b\])?[ \t]*Status[ \t]*(?:\[\/b\])?[ \t]*:)[^\r\n]*$/im, '$1 angenommen') : msg.replace(/\s*$/, '') + '\n\nStatus: angenommen';
     await submit('/post?p=' + pid + '&mode=editpost', raw.subject, out, false, say);
-  }
-  async function deleteReservation(pid, say){
-    say('L\u00f6sche deine Reservierung \u2026');
-    var d = parse(await getText('/post?p=' + pid + '&mode=delete'));
-    var f = Array.prototype.filter.call(d.querySelectorAll('form'), function(x){ return x.querySelector('input[name=confirm], input[type=submit][value*="Ja"], input[type=submit][value*="ja"]'); })[0];
-    if(!f) return false;
-    var fd = new FormData();
-    f.querySelectorAll('input').forEach(function(el){
-      var t = (el.type || '').toLowerCase();
-      if(!el.name || t === 'checkbox' || t === 'radio') return;
-      if(t === 'submit'){ if(el.name === 'confirm' || /^ja$/i.test(el.value)) fd.append(el.name, el.value); return; }
-      fd.append(el.name, el.value);
-    });
-    if(!fd.has('confirm')) fd.append('confirm', 'Ja');
-    var act = f.getAttribute('action') || ('/post?p=' + pid + '&mode=delete');
-    await fetch(act, { method:'POST', body:fd, credentials:'same-origin' });
+    /* nachsehen, ob der Status wirklich gespeichert wurde (Forumieren meldet nicht jeden Fehler) */
     await sleep(window.TES_FAST ? 50 : 2000);
-    var chk = parse(await getText('/post?p=' + pid + '&mode=editpost').catch(function(){ return ''; }));
-    return !chk.querySelector('form[name=post] textarea[name=message], textarea#text_editor_textarea');
+    var chk = await rawPost(pid).catch(function(){ return { message:'' }; });
+    if(!/(^|\n)[ \t]*(?:\[b\])?[ \t]*Status[ \t]*(?:\[\/b\])?[ \t]*:[ \t]*angenommen/i.test(chk.message)) throw new Error('Der Status wurde nicht gespeichert.');
   }
+
   function partnerDraft(name, sbUrl){
     return ['Wer sucht einen Spielpartner? ' + (sbUrl ? '[url=' + sbUrl + ']' + name + '[/url]' : name), 'Was wird gesucht: ', 'Bevorzugte Kontaktaufnahme (PN, Discord, Brieftaube): PN', 'Zus\u00e4tzliche Infos und W\u00fcnsche: ', 'Status: offen'].join('\n');
   }
@@ -442,8 +514,13 @@
             ast.textContent = 'Sperre den Steckbrief \u2026';
             try{ await lockTopic(sbTid); lockMsg = 'Steckbrief gesperrt. '; }catch(e){ lockMsg = 'Steckbrief bitte von Hand sperren (' + e.message + '). '; }
           } else lockMsg = 'Steckbrief nicht gefunden, bitte von Hand sperren. ';
+          var resMsg = '';
+          if(window.TES_RESLOESCH){
+            ast.textContent = 'L\u00f6sche die Aussehensreservierung \u2026';
+            try{ var rr = await window.TES_RESLOESCH.loeschen(tid); resMsg = rr.text + ' '; }catch(e){ resMsg = e.message + ' '; }
+          }
           ast.textContent = 'Verschiebe ins Archiv \u2026';
-          try{ var where = await closeAway(tid, F_ANGENOMMEN); setTimeout(function(){ if(box.parentNode) box.parentNode.removeChild(box); }, 6000); box.innerHTML = '\u2713 ' + lockMsg + 'Bewerbung verschoben nach \u201e' + where + '\u201c und geschlossen.'; }
+          try{ var where = await closeAway(tid, F_ANGENOMMEN); setTimeout(function(){ if(box.parentNode) box.parentNode.removeChild(box); }, 6000); box.innerHTML = '\u2713 ' + lockMsg + resMsg + 'Bewerbung verschoben nach \u201e' + where + '\u201c und geschlossen.'; }
           catch(err){ ast.textContent = '\u2716 ' + err.message; ab.disabled = false; ab.style.opacity = '1'; }
         });
         return;
@@ -524,8 +601,8 @@
           await submit('/post?t=' + T_AVATAR + '&mode=reply', null, ['Spielername: ' + uname, 'Avatarbild: ' + (avaBild || ''), 'Name des Charakters: ' + charName, 'Aussehensherkunft: ' + herkunft, 'Link zum Steckbrief: [url=' + sbUrl + ']' + charName + '[/url]', 'Nation: ' + nation, 'Kraftquelle: ' + kraft].join('\n'), false, say);
           avaOk = true;
         }catch(e){ avaOk = false; }
-        var resDel = false;
-        if(res){ try{ await sleep(SLEEPX); resDel = await deleteReservation(res.pid, say); }catch(e){ resDel = false; } if(resDel) resOk = true; else { try{ await sleep(SLEEPX); await closeReservation(res.pid, say); resOk = true; }catch(e){ resOk = false; } } }
+        /* Reservierung: nur als angenommen markieren. L\u00f6schen d\u00fcrfen Mitglieder in t22 fast nie (sobald jemand danach geantwortet hat), das erledigt das Team \u00fcber den Link im Bestätigungsbeitrag */
+        if(res){ try{ await sleep(SLEEPX); await closeReservation(res.pid, say); resOk = true; }catch(e){ resOk = false; } }
         var noted = true;
         try{
           say('Gebe dem Team Bescheid \u2026'); await sleep(SLEEPX);
@@ -533,7 +610,8 @@
             + (tbOk ? '\nTrainingsbuch: Steckbrief-Link aktualisiert' : '\nTrainingsbuch: Steckbrief-Link bitte pr\u00fcfen')
             + (profOk ? '\nProfil: Links eingetragen' : '\nProfil: Links bitte pr\u00fcfen')
             + (avaOk ? '\nAvatarliste: eingetragen' : '\nAvatarliste: bitte pr\u00fcfen')
-            + (res ? (resOk ? (resDel ? '\nReservierung: gel\u00f6scht' : '\nReservierung: als angenommen markiert (L\u00f6schen war nicht m\u00f6glich)') : '\nReservierung: bitte pr\u00fcfen') : '\nReservierung: keine gefunden')
+            + (res ? '\nReservierung: ' + (resOk ? 'als angenommen markiert' : 'Status konnte nicht gesetzt werden') + '. Team: [url=' + location.origin + '/t' + T_RESERV + '-#' + res.pid + ']Reservierung ansehen[/url] \u00b7 [url=' + location.origin + '/post?p=' + res.pid + '&mode=delete]Jetzt l\u00f6schen[/url]'
+              : '\nReservierung: keine gefunden')
             + '\n\nDieses Thema kann jetzt archiviert werden.', false, say);
         }catch(e){ noted = false; }
         var line = function(ok, yes, no){ return '<br>' + (ok ? '\u2713 ' + yes : '\u2716 ' + no); };
@@ -542,7 +620,7 @@
           + line(tbOk, 'Trainingsbuch verlinkt jetzt deinen neuen Steckbrief.', 'Trainingsbuch: Bitte trag den Steckbrief-Link kurz selbst ein.')
           + line(profOk, 'Dein Profil verlinkt Steckbrief, Trainingsbuch und Charakterchronik.', 'Profil: Bitte trag die Links unter Profil bearbeiten selbst ein.')
           + line(avaOk, 'Du stehst in der Avatarliste.', 'Avatarliste: Bitte trag dich kurz selbst ein.')
-          + (res ? line(resOk, resDel ? 'Deine Reservierung wurde gel\u00f6scht.' : 'Deine Reservierung ist als angenommen markiert.', 'Reservierung: Bitte setze sie kurz selbst auf angenommen.') : '')
+          + (res ? line(resOk, 'Deine Reservierung ist als angenommen markiert, das Team r\u00e4umt sie auf.', 'Reservierung: Bitte setze sie kurz selbst auf angenommen.') : '')
           + (noted ? '' : '<br>Gib dem Team bitte kurz Bescheid, dass alles erledigt ist.') + '</div>' + HINWEIS;
         box.appendChild(partnerBox(charName, sbUrl));
       }catch(err){
